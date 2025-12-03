@@ -1,6 +1,10 @@
 package spentcalories
 
 import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -14,25 +18,102 @@ const (
 )
 
 func parseTraining(data string) (int, string, time.Duration, error) {
-	// TODO: реализовать функцию
+	parts := strings.Split(data, ",")
+	if len(parts) != 3 {
+		return 0, "", 0, errors.New("invalid data")
+	}
+	steps, err := strconv.Atoi(parts[0])
+	if err != nil {
+		return 0, "", 0, err
+	}
+	duration, err := time.ParseDuration(parts[2])
+	if err != nil {
+		return 0, "", 0, err
+	}
+	return steps, parts[1], duration, nil
 }
 
 func distance(steps int, height float64) float64 {
-	// TODO: реализовать функцию
+	stepLength := height * stepLengthCoefficient
+	stepsDistance := float64(steps) * float64(stepLength)
+	fullDistance := stepsDistance / mInKm
+	return fullDistance
 }
 
 func meanSpeed(steps int, height float64, duration time.Duration) float64 {
-	// TODO: реализовать функцию
+	if duration < 0 {
+		return 0
+	}
+	distance := distance(steps, height)
+	hours := duration.Hours()
+	averageSpeed := distance / hours
+	return averageSpeed
 }
 
 func TrainingInfo(data string, weight, height float64) (string, error) {
-	// TODO: реализовать функцию
+	steps, activity, duration, err := parseTraining(data)
+	if err != nil {
+		return "", fmt.Errorf("ошибка парсинга данных: %w", err)
+	}
+	switch strings.ToLower(activity) {
+	case "бег":
+		distance := distance(steps, height)
+		speed := meanSpeed(steps, height, duration)
+		calories, _ := RunningSpentCalories(steps, weight, height, duration)
+		result := fmt.Sprintf(
+			"Тип тренировки: %s\n"+
+				"Длительность: %.2f ч.\n"+
+				"Дистанция: %.2f км.\n"+
+				"Скорость: %.2f км/ч\n"+
+				"Сожгли калорий: %.2f",
+			activity,
+			duration.Hours(), // Длительность в часах
+			distance,         // Дистанция в км (предполагаем, что distance в метрах)
+			speed,            // Скорость в км/ч
+			calories,
+		)
+		return result, nil
+	case "ходьба":
+		distance := distance(steps, height)
+		speed := meanSpeed(steps, height, duration)
+		calories, _ := WalkingSpentCalories(steps, weight, height, duration)
+		result := fmt.Sprintf(
+			"Тип тренировки: %s\n"+
+				"Длительность: %.2f ч.\n"+
+				"Дистанция: %.2f км.\n"+
+				"Скорость: %.2f км/ч\n"+
+				"Сожгли калорий: %.2f",
+			activity,
+			duration.Hours(), // Длительность в часах
+			distance,         // Дистанция в км (предполагаем, что distance в метрах)
+			speed,            // Скорость в км/ч
+			calories,
+		)
+		return result, nil
+	default:
+		return "", errors.New("неизвестный тип тренировки")
+	}
 }
 
 func RunningSpentCalories(steps int, weight, height float64, duration time.Duration) (float64, error) {
-	// TODO: реализовать функцию
+	if weight <= 0 || height <= 0 {
+		return 0, errors.New("invalid data")
+	}
+	meanSpeed := meanSpeed(steps, height, duration)
+	minutes := duration.Minutes()
+	caloriesBurned := weight * meanSpeed * minutes
+	energyTotal := caloriesBurned / minInH
+	return energyTotal, nil
 }
 
 func WalkingSpentCalories(steps int, weight, height float64, duration time.Duration) (float64, error) {
-	// TODO: реализовать функцию
+	if weight <= 0 || height <= 0 {
+		return 0, errors.New("invalid data")
+	}
+	meanSpeed := meanSpeed(steps, height, duration)
+	minutes := duration.Minutes()
+	unadjustedCalories := (weight * meanSpeed * minutes) / minInH
+	caloriesBurned := unadjustedCalories * walkingCaloriesCoefficient
+
+	return caloriesBurned, nil
 }
